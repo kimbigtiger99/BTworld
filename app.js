@@ -150,7 +150,8 @@
         <ol class="steps"><li>받은 exe를 원하는 폴더에 두고 두 번 클릭합니다.</li>
         <li>"Windows의 PC 보호" 창이 뜨면 <b>추가 정보</b> → <b>실행</b>을 누릅니다(서명하지 않은 프로그램이라 뜨는 창입니다).</li>
         <li>바탕화면에 캐릭터가 나타납니다. 캐릭터를 <b>우클릭</b>하면 메뉴가 열립니다.</li>
-        <li>월드보스와 퀘스트는 아이디를 등록해야 하고 인터넷이 필요합니다. 혼자 사냥은 인터넷 없이 됩니다.</li></ol></div>
+        <li>월드보스와 퀘스트는 아이디를 등록해야 하고 인터넷이 필요합니다. 혼자 사냥은 인터넷 없이 됩니다.</li>
+        <li>메뉴 창이 비어 보이면 <b>캐릭터 우클릭 → 도움말 → 그래픽 가속 끄기</b>를 누릅니다(오래된 컴퓨터).</li></ol></div>
       <div class="panel"><h3>최근 업데이트</h3>${latest ? `<div class="note-item" style="margin:0"><div class="d">${esc(latest.date)}</div><h3>${esc(latest.title)}</h3><ul class="plain">${latest.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}
         <p style="margin:10px 0 0"><a href="#notes">업데이트 내역 전체 보기 →</a></p></div>
     </div>`;
