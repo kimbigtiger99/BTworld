@@ -135,6 +135,7 @@
       <div><span class="badge">클로즈테스트 v${esc(D.version)}</span>
         <h1>BTworld</h1>
         <p>바탕화면에 도트 캐릭터를 띄워 두고 키우는 방치형 RPG입니다. 일하는 동안 캐릭터가 사냥하고, 모두 함께 월드보스를 잡습니다.</p>
+        <blockquote class="story"><span class="story-title">-스토리 요약-</span>평화로운 BT월드에 갑자기 나타난 변태마법사… 그로인해 날뛰기 시작하는 동물들 때문에 사람들은 공포에 떨기 시작했다. 그때 한 소년이 나타나 정리하기 시작하는데… 과연 소년은 어디까지 성장할 것인가</blockquote>
         <div class="dl"><a class="btn" href="${esc(D.download)}">⬇ 다운로드 (${esc(D.exeName)})</a><a class="btn ghost" href="${esc(D.releases)}">이전 버전</a></div>
         <p class="small" style="margin:10px 0 0">Windows 10/11 · 설치 없이 바로 실행 · 약 110MB</p></div>
     </section>
