@@ -93,6 +93,7 @@
       ['체력', num(m.hp)], ['물리공격', range(m.physMin, m.physMax)], ['마법공격', m.magicMax ? range(m.magicMin, m.magicMax) : '-'],
       ['물리방어', num(m.def)], ['마법방어', num(m.mdef)], ['마력', m.mp ? `${num(m.mp)} (턴마다 +${m.mpRegen})` : '-'],
       ['공격속도', num(m.speed)], ['시전속도', num(m.cast)], ['공격거리', num(m.range)], ['이동속도', num(m.move)],
+      ...(m.crit || []).map(([k, v]) => [k, num(v)]),
       ['발견거리', range(m.findMin, m.findMax)], ['스킬', m.skills.length ? esc(skillNames(m.skills)) : '-']])}</div>
     <div class="dsec"><h4>보상</h4>${kv([['경험치', num(m.exp)], ['금화', `${num(m.gold)}~${num(Math.round(m.gold * D.goldMaxRate))}`]])}</div>
     <div class="dsec"><h4>드롭</h4>${m.drops.length ? `<p style="margin:0 0 8px">${dropList(m.drops)}</p>` : '<p class="small">없음</p>'}
@@ -106,17 +107,20 @@
       <div class="dsec"><h4>능력치</h4>${kv([
         ['체력', num(b.hp)], ['물리공격', range(b.physMin, b.physMax)], ['마법공격', b.magicMax ? range(b.magicMin, b.magicMax) : '-'],
         ['물리방어', num(b.def)], ['마법방어', num(b.mdef)], ['공격속도', num(b.speed)], ['공격거리', num(b.range)], ['이동속도', num(b.move)],
+        ...(b.crit || []).map(([k, v]) => [k, num(v)]),
         ['전투시작거리', num(b.startDistance)], ['턴수', num(b.turns)], ['스킬', b.skills.length ? esc(skillNames(b.skills)) : '-']])}</div>
       ${r ? `<div class="dsec"><h4>참여 보상</h4>${kv([['경험치', num(r.exp)], ['금화', num(r.gold)]])}
         <p style="margin:10px 0 6px">${dropList(r.drops)}</p><div class="small">장비 등급 확률</div>${gradeBar(r.gradeRates)}</div>` : ''}`;
   };
 
-  const skillKind = { buff: '전투마법', magic: '공격마법', survive: '생존마법' };
+  const skillKind = { buff: '버프', magic: '공격마법', survive: '생존마법', special: '특수스킬' }; // U98 분류(2026-12-11)
   const skillEffect = (s) => {
+    if (s.kind === 'magic' && s.dot) return `${s.duration}턴 동안 턴이 끝날 때마다 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
     if (s.kind === 'magic') return `공격 = 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
+    if (s.effect === '돌격') return `거리 ${s.minDistance} 이상에서 거리 ${s.targetDistance}까지 달려가 물리 공격 1회(치명 ${s.critRate}%, 치명피해 +${s.critDmgUp}%)`;
     if (s.effect === '체력회복') return `체력 ${s.amount} 회복`;
     if (s.effect === '턴마다마력회복') return `${s.duration}턴 동안 턴마다 마력 ${s.amount} 회복${s.useBelow ? ` (마력 ${s.useBelow}% 미만일 때 씀)` : ''}`;
-    if (s.effect === '강화') return `${s.duration}턴 동안 ${s.stat} +${s.amount}`;
+    if (s.effect === '강화') return `${s.duration}턴 동안 ${s.stat} +${s.amount}${s.breakOnHit ? ' (맞으면 풀림)' : ''}`;
     return s.effect || '';
   };
   const skillDetail = (s) => `<div class="dhead">${icon(s.icon)}<div><h3>${esc(s.name)}</h3><div class="tags"><span class="tag">${skillKind[s.kind] || s.kind}</span></div></div></div>
@@ -222,7 +226,7 @@
   };
 
   pages.skills = () => `<h2>스킬</h2><p class="sub">31렙부터 씁니다. 필요한 장비를 모두 입어야 씁니다(등급 무관). 공격마법의 공격 = 마법공격 x 스킬 공격력 x 마력공격계수(${D.magicCoef}), 방어는 상대의 마법방어입니다.</p>
-    <div class="grid">${D.skills.map((s) => `<button class="card" data-open="skill:${s.id}">${icon(s.icon)}<div><div class="t">${esc(s.name)}</div>
+    <div class="grid">${D.skills.filter((s) => !s.monsterOnly).map((s) => `<button class="card" data-open="skill:${s.id}">${icon(s.icon)}<div><div class="t">${esc(s.name)}</div>
       <div class="m">${esc(skillEffect(s))}</div>
       <div class="tags"><span class="tag">${skillKind[s.kind] || s.kind}</span><span class="tag">마력 ${s.mp}</span><span class="tag">쿨타임 ${s.cooldown}턴</span></div></div></button>`).join('')}</div>`;
 

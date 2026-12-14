@@ -68,7 +68,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 40px; }
 /* 홈 */
 .hero { display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 30px; box-shadow: var(--shadow); }
 .hero-art { width: 160px; height: 200px; display: grid; place-items: center; background: var(--panel-2); border-radius: 14px; border: 1px solid var(--line); }
-.hero-art img { width: 128px; height: 160px; image-rendering: pixelated; }
+.hero-art img { width: 128px; height: 160px; }
 .hero h1 { font-size: 34px; margin: 0 0 6px; }
 .hero p { margin: 0 0 16px; color: var(--muted); }
 .story { margin: 0 0 18px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 10px 10px 0; color: var(--text); font-size: 15px; line-height: 1.75; }
