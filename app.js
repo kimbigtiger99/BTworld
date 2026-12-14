@@ -81,7 +81,7 @@
       ${opts.length ? `<div class="dsec"><h4>추가 옵션 최대 값</h4>${table(['옵션', ...withOpt.map((g) => `<span class="${gcls(g.grade)}">${g.grade}</span>`)],
         opts.map((o) => [esc(o), ...withOpt.map((g) => (g.options[o] ? num(g.options[o]) : '-'))]), withOpt.map((_, i) => i + 1))}
         <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다.</p></div>` : ''}
-      <div class="dsec"><h4>나오는 곳</h4>${src ? `<ul class="plain">${src}</ul>` : '<p class="small">월드보스 공헌도 보상(전설)</p>'}</div>`;
+      <div class="dsec"><h4>나오는 곳</h4>${src ? `<ul class="plain">${src}</ul>` : '<p class="small">월드보스 공헌도 보상(1~5위 전설)</p>'}</div>`;
   };
 
   const skillNames = (ids) => ids.map((id) => (skillById[id] ? skillById[id].name : id)).join(', ');
@@ -220,6 +220,12 @@
         <li>매시 정각부터 ${s.fightMinutes}분까지 전투, 한 시간에 한 번 참여합니다.</li>
         <li>전투가 끝나면 바로 참여 보상을 받고, ${s.fightMinutes + s.settleMinutes}분부터 공헌도 보상을 받습니다.</li>
         <li>쓰러져도 손해는 없습니다. 참여할 때 입은 장비로 싸우고, 전투 중에는 장비를 바꿀 수 없습니다.</li></ul></div>
+      <div class="panel" style="margin-top:16px"><h3>공헌도 보상(피해량 순위)</h3><ul class="plain">${(D.rankRewards || []).map((r) => {
+        const gear = [r.전설 ? `전설 장비 ${r.전설}개` : '', r.영웅 ? `영웅 장비 ${r.영웅}개` : ''].filter(Boolean);
+        const sc = [['blue', '희귀'], ['purple', '영웅'], ['yellow', '전설']].filter(([c]) => (r.scrolls || {})[c]).map(([c, n]) => `${n} ${r.scrolls[c]}장`);
+        return `<li><b>${r.to == null ? `${r.from}위부터` : `${r.from}~${r.to}위`}</b>: ${[...gear, sc.length ? `옵션변경서(${sc.join(', ')})` : ''].filter(Boolean).join(' + ')}</li>`;
+      }).join('')}
+        <li class="small">장비는 그 보스가 떨어뜨리는 장비 중 랜덤입니다. 변경서 등급은 보스 장비 구간입니다(20렙 보스 1등급 ~ 50렙 보스 4등급, 10렙 황소는 변경서 없음).</li></ul></div>
       <div class="grid" style="margin-top:16px">${D.bosses.map((b) => `<button class="card" data-open="boss:${b.id}">${icon(b.icon, true)}<div><div class="t">${esc(b.name)}</div>
         <div class="m">Lv ${b.level} · 체력 ${num(b.hp)} · 턴수 ${b.turns}</div>
         <div class="tags"><span class="tag">입장 ${stageRange(b.stage)}</span><span class="tag">공격 ${b.magicMax ? `마법 ${range(b.magicMin, b.magicMax)}` : range(b.physMin, b.physMax)}</span></div></div></button>`).join('')}</div>`;
