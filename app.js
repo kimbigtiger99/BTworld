@@ -22,6 +22,7 @@
   const sources = {};
   for (const m of D.monsters) for (const d of m.drops) (sources[d.item] = sources[d.item] || []).push({ kind: 'monster', m, rate: d.rate });
   for (const b of D.bosses) if (b.reward) for (const d of b.reward.drops) (sources[d.item] = sources[d.item] || []).push({ kind: 'boss', m: b, rate: d.rate });
+  for (const r of D.raids || []) for (const d of r.raidReward.drops) (sources[d.item] = sources[d.item] || []).push({ kind: 'raid', m: r, rate: d.rate });
 
   // ---------- 공통 조각 ----------
   const statText = (s) => {
@@ -31,6 +32,8 @@
     if (s.공격거리) out.push(['공격거리', s.공격거리]);
     if (s.물리방어) out.push(['물리방어', s.물리방어]);
     if (s.마법방어) out.push(['마법방어', s.마법방어]);
+    if (s.체력) out.push(['체력', s.체력]); // 벨트(U105)
+    if (s.마력) out.push(['마력', s.마력]);
     return out;
   };
   const kv = (pairs) => `<div class="kv">${pairs.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}</b></div>`).join('')}</div>`;
@@ -64,6 +67,7 @@
     if (kind === 'item') openModal(itemDetail(itemById[id]));
     else if (kind === 'mon') openModal(monDetail(monById[id]));
     else if (kind === 'boss') openModal(bossDetail(D.bosses.find((b) => b.id === id)));
+    else if (kind === 'raid') openModal(bossDetail(D.raids.find((b) => b.id === id)));
     else if (kind === 'skill') openModal(skillDetail(skillById[id]));
   });
 
@@ -72,6 +76,7 @@
     const withOpt = it.grades.filter((g) => Object.keys(g.options).length);
     const src = (sources[it.id] || []).map((s) => s.kind === 'monster'
       ? `<li><a href="#" data-open="mon:${s.m.id}">${esc(s.m.name)}</a> <span class="small">(${esc((mapById[s.m.map] || {}).name || '')}, ${s.rate}%)</span></li>`
+      : s.kind === 'raid' ? `<li>보스레이드 <a href="#" data-open="raid:${s.m.id}">${esc(s.m.name)}</a> <span class="small">(성공 보상 ${s.rate}%, 전설까지)</span></li>`
       : `<li>월드보스 <a href="#" data-open="boss:${s.m.id}">${esc(s.m.name)}</a> <span class="small">(참여 보상 ${s.rate}%)</span></li>`).join('');
     return `<div class="dhead">${icon(it.icon, true).replace('ico big', 'ico')}<div><h3>${esc(it.grades[0].name)}</h3>
       <div class="tags"><span class="tag">${esc(slotName[it.slot] || it.slot)}</span>${it.hands ? `<span class="tag">${esc(it.hands)}</span>` : ''}<span class="tag">필요 ${stageLevel(it.stage)}</span></div></div></div>
@@ -80,7 +85,7 @@
         statText(g.stats).map(([k, v]) => `${k} ${v}`).join('<br>') || '-', `${D.optionCounts[g.grade] || 0}개`, num(g.price) + ' 금화']), [4])}</div>
       ${opts.length ? `<div class="dsec"><h4>추가 옵션 최대 값</h4>${table(['옵션', ...withOpt.map((g) => `<span class="${gcls(g.grade)}">${g.grade}</span>`)],
         opts.map((o) => [esc(o), ...withOpt.map((g) => (g.options[o] ? num(g.options[o]) : '-'))]), withOpt.map((_, i) => i + 1))}
-        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다.</p></div>` : ''}
+        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다(벨트는 보스레이드에서 전설까지).</p></div>` : ''}
       <div class="dsec"><h4>나오는 곳</h4>${src ? `<ul class="plain">${src}</ul>` : '<p class="small">월드보스 공헌도 보상(1~5위 전설)</p>'}</div>`;
   };
 
@@ -100,21 +105,27 @@
       <div class="small">아이템이 나왔을 때의 등급 확률</div>${gradeBar(m.gradeRates)}</div>
     <p class="small">레벨이 기본(${m.level})보다 높으면 체력, 공격력, 방어력, 경험치, 금화가 레벨 성장 계수만큼 늘어납니다(몬스터 탭 아래 표).</p>`;
 
+  const raidRewardHtml = (r) => `<div class="dsec"><h4>성공 보상(끝까지 연결된 사람 모두, 각자)</h4>${kv([['경험치', num(r.exp)], ['금화', num(r.gold)]])}
+    <p style="margin:10px 0 6px">${dropList(r.drops)}</p><div class="small">장비 등급 확률(전설 포함)</div>${gradeBar(r.gradeRates)}
+    <p class="small" style="margin:8px 0 0">${r.scrollTier}등급 옵션변경서 ${[['blue', '희귀'], ['purple', '영웅'], ['yellow', '전설']].filter(([c]) => r.scrolls[c]).map(([c, n]) => `${n} ${r.scrolls[c]}장`).join(', ')}</p></div>`;
+
   const bossDetail = (b) => {
     const r = b.reward;
     return `<div class="dhead">${icon(b.icon)}<div><h3>${esc(b.name)}</h3>
-      <div class="tags"><span class="tag">Lv ${b.level}</span><span class="tag">월드보스</span><span class="tag">입장 ${stageRange(b.stage)}</span></div></div></div>
+      <div class="tags"><span class="tag">Lv ${b.level}</span><span class="tag">${b.raidReward ? '레이드보스' : '월드보스'}</span><span class="tag">입장 ${b.raidReward ? `${(b.stage - 1) * 10}렙 퀘스트` : stageRange(b.stage)}</span></div></div></div>
       <div class="dsec"><h4>능력치</h4>${kv([
         ['체력', num(b.hp)], ['물리공격', range(b.physMin, b.physMax)], ['마법공격', b.magicMax ? range(b.magicMin, b.magicMax) : '-'],
         ['물리방어', num(b.def)], ['마법방어', num(b.mdef)], ['공격속도', num(b.speed)], ['공격거리', num(b.range)], ['이동속도', num(b.move)],
         ...(b.crit || []).map(([k, v]) => [k, num(v)]),
         ['전투시작거리', num(b.startDistance)], ['턴수', num(b.turns)], ['스킬', b.skills.length ? esc(skillNames(b.skills)) : '-']])}</div>
       ${r ? `<div class="dsec"><h4>참여 보상</h4>${kv([['경험치', num(r.exp)], ['금화', num(r.gold)]])}
-        <p style="margin:10px 0 6px">${dropList(r.drops)}</p><div class="small">장비 등급 확률</div>${gradeBar(r.gradeRates)}</div>` : ''}`;
+        <p style="margin:10px 0 6px">${dropList(r.drops)}</p><div class="small">장비 등급 확률</div>${gradeBar(r.gradeRates)}</div>` : ''}
+      ${b.raidReward ? raidRewardHtml(b.raidReward) : ''}`;
   };
 
   const skillKind = { buff: '버프', magic: '공격마법', survive: '생존마법', special: '특수스킬' }; // U98 분류(2026-12-11)
   const skillEffect = (s) => {
+    if (s.all) return `파티 모두에게: ${skillEffect({ ...s, all: false })}`;
     if (s.kind === 'magic' && s.dot) return `${s.duration}턴 동안 턴이 끝날 때마다 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
     if (s.kind === 'magic') return `공격 = 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
     if (s.effect === '돌격') return `거리 ${s.minDistance} 이상에서 거리 ${s.targetDistance}까지 달려가 물리 공격 1회(치명 ${s.critRate}%, 치명피해 +${s.critDmgUp}%)`;
@@ -148,6 +159,7 @@
       <div class="stat"><b>${D.maps.length}</b><span>사냥터</span></div>
       <div class="stat"><b>${D.monsters.length}</b><span>몬스터</span></div>
       <div class="stat"><b>${D.bosses.length}</b><span>월드보스</span></div>
+      <div class="stat"><b>${(D.raids || []).length}</b><span>레이드보스</span></div>
     </div>
     <div class="cols">
       <div class="panel"><h3>처음 실행할 때</h3>
@@ -228,7 +240,22 @@
         <li class="small">장비는 그 보스가 떨어뜨리는 장비 중 랜덤입니다. 변경서 등급은 보스 장비 구간입니다(20렙 보스 1등급 ~ 50렙 보스 4등급, 10렙 황소는 변경서 없음).</li></ul></div>
       <div class="grid" style="margin-top:16px">${D.bosses.map((b) => `<button class="card" data-open="boss:${b.id}">${icon(b.icon, true)}<div><div class="t">${esc(b.name)}</div>
         <div class="m">Lv ${b.level} · 체력 ${num(b.hp)} · 턴수 ${b.turns}</div>
-        <div class="tags"><span class="tag">입장 ${stageRange(b.stage)}</span><span class="tag">공격 ${b.magicMax ? `마법 ${range(b.magicMin, b.magicMax)}` : range(b.physMin, b.physMax)}</span></div></div></button>`).join('')}</div>`;
+        <div class="tags"><span class="tag">입장 ${stageRange(b.stage)}</span><span class="tag">공격 ${b.magicMax ? `마법 ${range(b.magicMin, b.magicMax)}` : range(b.physMin, b.physMax)}</span></div></div></button>`).join('')}</div>
+      ${raidSection()}`;
+  };
+  const raidSection = () => {
+    const R = D.raidRules || {};
+    return `<h2 style="margin-top:32px">보스레이드</h2><p class="sub">최대 ${R.maxPlayers}명이 한 방에서 턴제로 레이드보스를 잡습니다. 우클릭 메뉴의 월드보스 &gt; 보스레이드로 엽니다(아이디 등록과 인터넷 필요, 참여 횟수 제한 없음).</p>
+      <div class="panel"><h3>규칙</h3><ul class="plain">
+        <li>방을 만들거나 방 목록에서 참가합니다. 목록은 새로고침을 누를 때만 바뀝니다(${R.listCooldownSeconds}초에 한 번). 방장이 시작하면 인원이 덜 차도 시작합니다.</li>
+        <li>턴마다 모두 행동을 고르면 바로 진행하고, ${R.actionSeconds}초가 지나도 안 고른 사람은 자동 행동으로 진행합니다. 보스를 포함해 속도가 빠른 순서로 처리합니다.</li>
+        <li>보스는 가장 가까운 사람에게 다가갑니다. 일반 공격은 거리 안에서 랜덤 1명, 스킬은 거리 안 인원이 대상 수보다 많을 때만 랜덤으로 고릅니다. 이름이 '올'로 시작하는 마법은 파티 모두에게 걸립니다.</li>
+        <li>방에 들어가면 장비를 바꿀 수 없습니다. 창을 닫거나 연결이 끊기면 다시 들어갈 수 없고 보상도 없습니다(캐릭터는 자동으로 싸움).</li>
+        <li>보스를 잡으면 끝까지 연결된 사람 모두가 각자 보상을 받습니다(쓰러진 사람도). 모두 쓰러지거나 최대 턴이 지나면 실패입니다.</li>
+        <li>대기실과 전투 중에 채팅을 할 수 있습니다(${R.chatGapSeconds}초에 한 번, ${R.chatMax}자).</li></ul></div>
+      <div class="grid" style="margin-top:16px">${(D.raids || []).map((b) => `<button class="card" data-open="raid:${b.id}">${icon(b.icon, true)}<div><div class="t">${esc(b.name)}</div>
+        <div class="m">Lv ${b.level} · 체력 ${num(b.hp)} · 최대 ${b.turns}턴</div>
+        <div class="tags"><span class="tag">${(b.stage - 1) * 10}렙 퀘스트</span><span class="tag">보상 ${esc(b.raidReward.drops.map((d) => itemName(d.item)).join(', '))}</span></div></div></button>`).join('')}</div>`;
   };
 
   pages.skills = () => `<h2>스킬</h2><p class="sub">31렙부터 씁니다. 필요한 장비를 모두 입어야 씁니다(등급 무관). 공격마법의 공격 = 마법공격 x 스킬 공격력 x 마력공격계수(${D.magicCoef}), 방어는 상대의 마법방어입니다.</p>
@@ -244,7 +271,7 @@
   pages.notes = () => `<h2>업데이트</h2><p class="sub">클로즈테스트 업데이트 내역입니다.</p>
     <div class="panel">${D.notes.map((n) => `<div class="note-item"><div class="d">${esc(n.date)}</div><h3>${esc(n.title)}</h3><ul class="plain">${n.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</div>`;
 
-  const NAV = [['home', '홈'], ['guide', '게임 가이드'], ['items', '장비'], ['monsters', '몬스터'], ['maps', '사냥터'], ['bosses', '월드보스'], ['skills', '스킬'], ['etc', '물약 · 레벨'], ['notes', '업데이트']];
+  const NAV = [['home', '홈'], ['guide', '게임 가이드'], ['items', '장비'], ['monsters', '몬스터'], ['maps', '사냥터'], ['bosses', '월드보스 · 레이드'], ['skills', '스킬'], ['etc', '물약 · 레벨'], ['notes', '업데이트']];
 
   const render = () => {
     const name = (location.hash.slice(1) || 'home');
