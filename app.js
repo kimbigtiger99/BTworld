@@ -84,8 +84,8 @@
         `<span class="${gcls(g.grade)}">${g.grade}</span>`, `<span class="${gcls(g.grade)}">${esc(g.name)}</span>`,
         statText(g.stats).map(([k, v]) => `${k} ${v}`).join('<br>') || '-', `${D.optionCounts[g.grade] || 0}개`, num(g.price) + ' 금화']), [4])}</div>
       ${opts.length ? `<div class="dsec"><h4>추가 옵션 최대 값</h4>${table(['옵션', ...withOpt.map((g) => `<span class="${gcls(g.grade)}">${g.grade}</span>`)],
-        opts.map((o) => [esc(o), ...withOpt.map((g) => (g.options[o] ? num(g.options[o]) : '-'))]), withOpt.map((_, i) => i + 1))}
-        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다(벨트는 보스레이드에서 전설까지).</p></div>` : ''}
+        opts.map((o) => [esc(o), ...withOpt.map((g) => (g.options[o] ? ((D.decimalOptions || []).includes(o) ? `${(g.options[o] / 10).toFixed(1)}%` : num(g.options[o])) : '-'))]), withOpt.map((_, i) => i + 1))}
+        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1(% 옵션은 0.1%)부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다(벨트와 목걸이는 보스레이드에서 전설까지).</p></div>` : ''}
       <div class="dsec"><h4>나오는 곳</h4>${src ? `<ul class="plain">${src}</ul>` : '<p class="small">월드보스 공헌도 보상(1~5위 전설)</p>'}</div>`;
   };
 
@@ -124,20 +124,24 @@
   };
 
   const skillKind = { buff: '버프', magic: '공격마법', survive: '생존마법', special: '특수스킬' }; // U98 분류(2026-12-11)
+  const REL = { 맞으면: '맞으면', 공격하면: '공격하면', 자리이동: '전진·후퇴하면' };
   const skillEffect = (s) => {
+    if (s.interrupt) return `${skillEffect({ ...s, interrupt: false })}. 먼저 나가면 상대의 그 턴 행동이 나가지 않음(무효화)`;
+    if ((s.release || []).length) return `${skillEffect({ ...s, release: null })} (${s.release.map((r) => (r === '해제물약' ? '디버프해제물약으로 풀림' : `${REL[r] || r} 풀림`)).join(', ')})`;
     if (s.all) return `파티 모두에게: ${skillEffect({ ...s, all: false })}`;
     if (s.kind === 'magic' && s.dot) return `${s.duration}턴 동안 턴이 끝날 때마다 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
     if (s.kind === 'magic') return `공격 = 마법공격 x ${s.power} x ${D.magicCoef}, 공격거리 ${s.range}`;
     if (s.effect === '돌격') return `거리 ${s.minDistance} 이상에서 거리 ${s.targetDistance}까지 달려가 물리 공격 1회(치명 ${s.critRate}%, 치명피해 +${s.critDmgUp}%)`;
     if (s.effect === '체력회복') return `체력 ${s.amount} 회복`;
+    if (s.effect === '턴마다체력회복') return `${s.duration}턴 동안 턴마다 체력 ${s.amount} 회복`;
     if (s.effect === '턴마다마력회복') return `${s.duration}턴 동안 턴마다 마력 ${s.amount} 회복${s.useBelow ? ` (마력 ${s.useBelow}% 미만일 때 씀)` : ''}`;
-    if (s.effect === '강화') return `${s.duration}턴 동안 ${s.stat} +${s.amount}${s.breakOnHit ? ' (맞으면 풀림)' : ''}`;
+    if (s.effect === '강화') return `${s.duration}턴 동안 ${s.stat} +${s.amount}`;
     return s.effect || '';
   };
   const skillDetail = (s) => `<div class="dhead">${icon(s.icon)}<div><h3>${esc(s.name)}</h3><div class="tags"><span class="tag">${skillKind[s.kind] || s.kind}</span></div></div></div>
     <div class="dsec"><h4>효과</h4><p style="margin:0">${esc(skillEffect(s))}</p></div>
     <div class="dsec"><h4>사용</h4>${kv([['마력소모', num(s.mp)], ['쿨타임', `${s.cooldown}턴`], ['시전속도', `+${s.castSpeed}`]])}</div>
-    <div class="dsec"><h4>필요 장비(모두 입어야 함, 등급 무관)</h4><p style="margin:0">${s.need.map((id) => `<a href="#" data-open="item:${id}">${esc(itemName(id))}</a>`).join(', ')}</p></div>`;
+    <div class="dsec"><h4>필요 장비(${s.needSets.length > 1 ? '아래 세트 중 하나를 ' : ''}모두 입어야 함, 등급 무관)</h4>${s.needSets.map((n) => `<p style="margin:0 0 6px"><b>${esc(n.name)}</b>: ${n.items.map((id) => `<a href="#" data-open="item:${id}">${esc(itemName(id))}</a>`).join(', ')}</p>`).join('')}</div>`;
 
   // ---------- 페이지 ----------
   const pages = {};
@@ -245,12 +249,12 @@
   };
   const raidSection = () => {
     const R = D.raidRules || {};
-    return `<h2 style="margin-top:32px">보스레이드</h2><p class="sub">최대 ${R.maxPlayers}명이 한 방에서 턴제로 레이드보스를 잡습니다. 우클릭 메뉴의 월드보스 &gt; 보스레이드로 엽니다(아이디 등록과 인터넷 필요, 참여 횟수 제한 없음).</p>
+    return `<h2 style="margin-top:32px">보스레이드</h2><p class="sub">최대 ${R.maxPlayers}명이 한 방에서 턴제로 레이드보스를 잡습니다. 우클릭 메뉴의 보스 &gt; 보스레이드로 엽니다(아이디 등록과 인터넷 필요, 참여 횟수 제한 없음).</p>
       <div class="panel"><h3>규칙</h3><ul class="plain">
         <li>방을 만들거나 방 목록에서 참가합니다. 목록은 새로고침을 누를 때만 바뀝니다(${R.listCooldownSeconds}초에 한 번). 방장이 시작하면 인원이 덜 차도 시작합니다.</li>
         <li>턴마다 모두 행동을 고르면 바로 진행하고, ${R.actionSeconds}초가 지나도 안 고른 사람은 자동 행동으로 진행합니다. 보스를 포함해 속도가 빠른 순서로 처리합니다.</li>
         <li>보스는 가장 가까운 사람에게 다가갑니다. 일반 공격은 거리 안에서 랜덤 1명, 스킬은 거리 안 인원이 대상 수보다 많을 때만 랜덤으로 고릅니다. 이름이 '올'로 시작하는 마법은 파티 모두에게 걸립니다.</li>
-        <li>방에 들어가면 장비를 바꿀 수 없습니다. 창을 닫거나 연결이 끊기면 다시 들어갈 수 없고 보상도 없습니다(캐릭터는 자동으로 싸움).</li>
+        <li>대기실에서는 장비와 스킬을 바꿀 수 있고, 전투가 시작되면 끝날 때까지 바꿀 수 없습니다. 창을 닫거나 연결이 끊기면 다시 들어갈 수 없고 보상도 없습니다(캐릭터는 자동으로 싸움).</li>
         <li>보스를 잡으면 끝까지 연결된 사람 모두가 각자 보상을 받습니다(쓰러진 사람도). 모두 쓰러지거나 최대 턴이 지나면 실패입니다.</li>
         <li>대기실과 전투 중에 채팅을 할 수 있습니다(${R.chatGapSeconds}초에 한 번, ${R.chatMax}자).</li></ul></div>
       <div class="grid" style="margin-top:16px">${(D.raids || []).map((b) => `<button class="card" data-open="raid:${b.id}">${icon(b.icon, true)}<div><div class="t">${esc(b.name)}</div>
@@ -258,13 +262,13 @@
         <div class="tags"><span class="tag">${(b.stage - 1) * 10}렙 퀘스트</span><span class="tag">보상 ${esc(b.raidReward.drops.map((d) => itemName(d.item)).join(', '))}</span></div></div></button>`).join('')}</div>`;
   };
 
-  pages.skills = () => `<h2>스킬</h2><p class="sub">31렙부터 씁니다. 필요한 장비를 모두 입어야 씁니다(등급 무관). 공격마법의 공격 = 마법공격 x 스킬 공격력 x 마력공격계수(${D.magicCoef}), 방어는 상대의 마법방어입니다.</p>
+  pages.skills = () => `<h2>스킬</h2><p class="sub">31렙부터 씁니다. 정해진 장비 세트 중 하나를 모두 입어야 씁니다(등급 무관). 공격마법의 공격 = 마법공격 x 스킬 공격력 x 마력공격계수(${D.magicCoef}), 방어는 상대의 마법방어입니다.</p>
     <div class="grid">${D.skills.filter((s) => !s.monsterOnly).map((s) => `<button class="card" data-open="skill:${s.id}">${icon(s.icon)}<div><div class="t">${esc(s.name)}</div>
       <div class="m">${esc(skillEffect(s))}</div>
       <div class="tags"><span class="tag">${skillKind[s.kind] || s.kind}</span><span class="tag">마력 ${s.mp}</span><span class="tag">쿨타임 ${s.cooldown}턴</span></div></div></button>`).join('')}</div>`;
 
   pages.etc = () => `<h2>물약 · 레벨</h2><p class="sub">상점에서 파는 물약과 레벨업에 필요한 경험치입니다.</p>
-    <div class="panel"><h3>물약</h3>${table(['이름', '회복', '가격'], D.potions.map((p) => [esc(p.name), `${p.restore === 'mp' ? '마력' : '체력'} ${p.min}~${p.max} (랜덤)`, num(p.price) + ' 금화']), [2])}</div>
+    <div class="panel"><h3>물약</h3>${table(['이름', '효과', '가격'], D.potions.map((p) => [esc(p.name), p.restore === 'debuff' ? '해제물약으로 풀리는 디버프 중 하나를 랜덤으로 지움' : `${p.restore === 'mp' ? '마력' : '체력'} ${p.min}~${p.max} 회복(랜덤)`, num(p.price) + ' 금화']), [2])}</div>
     <div class="panel"><h3>레벨 경험치</h3><p class="small" style="margin-top:0">레벨업으로는 능력치가 거의 오르지 않습니다. 강해지려면 장비를 모읍니다. 쓰러지면 그 레벨 필요 경험치의 1/5을 잃습니다.</p>
       ${table(['레벨', '다음 레벨까지', '누적'], D.exp.map((e) => [e.level, e.need === null ? '최대' : num(e.need), num(e.total)]), [0, 1, 2])}</div>`;
 
