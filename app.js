@@ -82,10 +82,10 @@
       <div class="tags"><span class="tag">${esc(slotName[it.slot] || it.slot)}</span>${it.hands ? `<span class="tag">${esc(it.hands)}</span>` : ''}<span class="tag">필요 ${stageLevel(it.stage)}</span></div></div></div>
       <div class="dsec"><h4>등급별 기본 능력치</h4>${table(['등급', '이름', '능력치', '추가 옵션', '판매가'], it.grades.map((g) => [
         `<span class="${gcls(g.grade)}">${g.grade}</span>`, `<span class="${gcls(g.grade)}">${esc(g.name)}</span>`,
-        statText(g.stats).map(([k, v]) => `${k} ${v}`).join('<br>') || '-', `${D.optionCounts[g.grade] || 0}개`, num(g.price) + ' 금화']), [4])}</div>
+        statText(g.stats).map(([k, v]) => `${k} ${v}`).concat(g.special ? [`특수: ${esc(g.special)} 면역`] : []).join('<br>') || '-', `${D.optionCounts[g.grade] || 0}개`, num(g.price) + ' 금화']), [4])}</div>
       ${opts.length ? `<div class="dsec"><h4>추가 옵션 최대 값</h4>${table(['옵션', ...withOpt.map((g) => `<span class="${gcls(g.grade)}">${g.grade}</span>`)],
         opts.map((o) => [esc(o), ...withOpt.map((g) => (g.options[o] ? ((D.decimalOptions || []).includes(o) ? `${(g.options[o] / 10).toFixed(1)}%` : num(g.options[o])) : '-'))]), withOpt.map((_, i) => i + 1))}
-        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1(% 옵션은 0.1%)부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다(벨트와 목걸이는 보스레이드에서 전설까지).</p></div>` : ''}
+        <p class="small">아이템을 얻을 때 등급의 개수만큼, 위 옵션 중에서 겹치지 않게 골라 붙습니다. 값은 1(% 옵션은 0.1%)부터 그 등급의 최대 값 사이입니다. 전설은 월드보스에서만 나옵니다(벨트, 목걸이, 반지는 보스레이드에서 전설까지).</p></div>` : ''}
       <div class="dsec"><h4>나오는 곳</h4>${src ? `<ul class="plain">${src}</ul>` : '<p class="small">월드보스 공헌도 보상(1~5위 전설)</p>'}</div>`;
   };
 
@@ -225,6 +225,7 @@
       const bs = D.bosses.filter((b) => b.stage === mp.stage);
       return `<div class="panel map"><div><h3>${esc(mp.name)}</h3><div class="tags"><span class="tag">${mp.minLevel}~${mp.maxLevel}렙</span></div>
         <p class="small">${mp.quest ? '입장권이 있어야 들어갑니다.' : '처음부터 들어갑니다.'}</p>
+        ${(mp.zones || []).map((z) => `<p class="small">지역디버프 <b>${esc(z.name)}</b>: ${esc(z.desc)}</p>`).join('')}
         ${bs.length ? `<p class="small" style="margin:0">이 구간 월드보스: ${bs.map((b) => `<a href="#" data-open="boss:${b.id}">${esc(b.name)}</a>`).join(', ')}</p>` : ''}</div>
         <div class="mons">${mons.map((m) => `<button class="mon" data-open="mon:${m.id}"><img src="${esc(m.icon)}" alt="" loading="lazy">${esc(m.name)}<span class="small">Lv ${range(m.level, m.maxLevel)}</span></button>`).join('')}</div></div>`;
     }).join('')}`;
@@ -241,7 +242,7 @@
         const sc = [['blue', '희귀'], ['purple', '영웅'], ['yellow', '전설']].filter(([c]) => (r.scrolls || {})[c]).map(([c, n]) => `${n} ${r.scrolls[c]}장`);
         return `<li><b>${r.to == null ? `${r.from}위부터` : `${r.from}~${r.to}위`}</b>: ${[...gear, sc.length ? `옵션변경서(${sc.join(', ')})` : ''].filter(Boolean).join(' + ')}</li>`;
       }).join('')}
-        <li class="small">장비는 그 보스가 떨어뜨리는 장비 중 랜덤입니다. 변경서 등급은 보스 장비 구간입니다(20렙 보스 1등급 ~ 50렙 보스 4등급, 10렙 황소는 변경서 없음).</li></ul></div>
+        <li class="small">장비는 그 보스가 떨어뜨리는 장비 중 랜덤입니다. 변경서 등급은 보스 장비 구간입니다(20렙 보스 1등급 ~ 60렙 보스 5등급, 10렙 황소는 변경서 없음).</li></ul></div>
       <div class="grid" style="margin-top:16px">${D.bosses.map((b) => `<button class="card" data-open="boss:${b.id}">${icon(b.icon, true)}<div><div class="t">${esc(b.name)}</div>
         <div class="m">Lv ${b.level} · 체력 ${num(b.hp)} · 턴수 ${b.turns}</div>
         <div class="tags"><span class="tag">입장 ${stageRange(b.stage)}</span><span class="tag">공격 ${b.magicMax ? `마법 ${range(b.magicMin, b.magicMax)}` : range(b.physMin, b.physMax)}</span></div></div></button>`).join('')}</div>
